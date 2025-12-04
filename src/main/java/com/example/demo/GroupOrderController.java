@@ -13,13 +13,13 @@ public class GroupOrderController {
     private static final Map<String, Room> roomDb = new ConcurrentHashMap<>();
     private static final Map<String, User> userDb = new ConcurrentHashMap<>();
 
-    // --- Auth System (Email Verification) ---
+    // --- Auth System (Simplified: No OTP) ---
 
     @PostMapping("/register")
     public Map<String, Object> register(@RequestBody Map<String, String> payload) {
         String username = payload.get("username");
         String password = payload.get("password");
-        String email = payload.get("email"); // รับอีเมลเพิ่ม
+        String email = payload.get("email"); // รับอีเมลไว้เก็บข้อมูลเฉยๆ
         
         Map<String, Object> response = new HashMap<>();
         
@@ -29,40 +29,12 @@ public class GroupOrderController {
             return response;
         }
 
-        // สร้างรหัส OTP 6 หลัก
-        String otp = String.valueOf(new Random().nextInt(900000) + 100000);
-        
-        // *** จำลองการส่งอีเมล (ดูรหัสที่ Console ฝั่ง Java นะครับ) ***
-        System.out.println(">>> [EMAIL SIMULATION] ถึง: " + email);
-        System.out.println(">>> รหัสยืนยันของคุณคือ: " + otp);
-        System.out.println(">>> --------------------------------");
-
-        // บันทึก User แต่ยังไม่ Verify
-        User newUser = new User(username, password, email, otp);
+        // สร้าง User ใหม่และบันทึกเลย (ไม่ต้องรอ Verify)
+        User newUser = new User(username, password, email);
         userDb.put(username, newUser);
 
         response.put("success", true);
-        response.put("message", "กรุณาเช็ครหัสยืนยันที่ Console Server");
-        return response;
-    }
-
-    // [New API] ยืนยันรหัส OTP
-    @PostMapping("/verify")
-    public Map<String, Object> verifyEmail(@RequestBody Map<String, String> payload) {
-        String username = payload.get("username");
-        String code = payload.get("code");
-        
-        Map<String, Object> response = new HashMap<>();
-        User user = userDb.get(username);
-
-        if (user != null && user.verificationCode.equals(code)) {
-            user.isVerified = true; // ยืนยันสำเร็จ!
-            response.put("success", true);
-            response.put("message", "ยืนยันสำเร็จ เข้าสู่ระบบได้เลย");
-        } else {
-            response.put("success", false);
-            response.put("message", "รหัสยืนยันไม่ถูกต้อง");
-        }
+        response.put("message", "สมัครสมาชิกสำเร็จ! เข้าสู่ระบบได้เลย");
         return response;
     }
 
@@ -74,15 +46,10 @@ public class GroupOrderController {
         Map<String, Object> response = new HashMap<>();
         User user = userDb.get(username);
         
+        // เช็คแค่รหัสผ่านอย่างเดียว ไม่ต้องเช็ค verify แล้ว
         if (user != null && user.password.equals(password)) {
-            if (!user.isVerified) {
-                response.put("success", false);
-                response.put("message", "กรุณายืนยันอีเมลก่อนใช้งาน");
-                response.put("needVerify", true); // บอกหน้าเว็บว่าต้องเด้งหน้า Verify
-            } else {
-                response.put("success", true);
-                response.put("username", username);
-            }
+            response.put("success", true);
+            response.put("username", username);
         } else {
             response.put("success", false);
             response.put("message", "ชื่อหรือรหัสผ่านผิด");
@@ -90,13 +57,13 @@ public class GroupOrderController {
         return response;
     }
 
-    // --- Room System ---
+    // --- Room System (เหมือนเดิม) ---
 
     @PostMapping("/create-room")
     public Room createRoom(@RequestBody Map<String, String> payload) {
         String roomId = String.valueOf(new Random().nextInt(9000) + 1000);
         String owner = payload.get("username");
-        String roomName = payload.get("roomName"); // รับชื่อห้อง
+        String roomName = payload.get("roomName");
         
         Room room = new Room(roomId, roomName, owner);
         roomDb.put(roomId, room);
@@ -147,20 +114,17 @@ public class GroupOrderController {
         String username;
         String password;
         String email;
-        String verificationCode;
-        boolean isVerified = false;
 
-        public User(String username, String password, String email, String verificationCode) {
+        public User(String username, String password, String email) {
             this.username = username;
             this.password = password;
             this.email = email;
-            this.verificationCode = verificationCode;
         }
     }
 
     static class Room {
         public String roomId;
-        public String roomName; // ชื่อห้อง
+        public String roomName;
         public String owner;
         public String status = "OPEN";
         public double deliveryFee = 0;
