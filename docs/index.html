@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Group Order - Verified</title>
+    <style>
+        :root { --primary: #0984e3; --secondary: #00b894; --bg: #f1f2f6; --danger: #d63031; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding: 20px; display: flex; justify-content: center; min-height: 100vh; }
+        .container { width: 100%; max-width: 480px; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        
+        h1, h2, h3 { text-align: center; color: #2d3436; margin-top: 0; }
+        input, button { width: 100%; padding: 12px; margin: 6px 0; border-radius: 8px; border: 1px solid #dfe6e9; box-sizing: border-box; font-size: 16px; }
+        button { background: var(--primary); color: white; border: none; cursor: pointer; font-weight: bold; }
+        button:hover { filter: brightness(1.1); }
+        .btn-link { background: none; color: var(--primary); border: none; font-size: 14px; cursor: pointer; text-decoration: underline; width: auto; }
+        
+        .order-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #eee; }
+        .total-box { background: #2d3436; color: white; padding: 15px; border-radius: 10px; margin-top: 20px; text-align: center; }
+        .hidden { display: none !important; }
+        .badge { background: #636e72; color: white; padding: 4px 8px; border-radius: 4px; font-size: 12px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <div id="login-screen">
+        <h1>🔐 เข้าสู่ระบบ</h1>
+        <input type="text" id="loginUser" placeholder="ชื่อผู้ใช้">
+        <input type="password" id="loginPass" placeholder="รหัสผ่าน">
+        <button onclick="login()">Log In</button>
+        <div style="text-align:center">
+            <button class="btn-link" onclick="toRegister()">สมัครสมาชิก</button>
+        </div>
+    </div>
+
+    <div id="register-screen" class="hidden">
+        <h1>📝 สมัครสมาชิก</h1>
+        <input type="text" id="regUser" placeholder="ตั้งชื่อผู้ใช้">
+        <input type="email" id="regEmail" placeholder="อีเมล (เพื่อรับรหัสยืนยัน)">
+        <input type="password" id="regPass" placeholder="ตั้งรหัสผ่าน">
+        <button onclick="register()" style="background:var(--secondary)">Sign Up</button>
+        <div style="text-align:center">
+            <button class="btn-link" onclick="toLogin()">กลับไปล็อกอิน</button>
+        </div>
+    </div>
+
+    <div id="verify-screen" class="hidden">
+        <h1>📧 ยืนยันอีเมล</h1>
+        <p style="text-align:center; color:#666;">กรุณาใส่รหัส 6 หลักที่ส่งไป (ดูที่ Console)</p>
+        <input type="text" id="verifyCode" placeholder="รหัส OTP (เช่น 123456)" style="text-align:center; letter-spacing: 5px; font-size: 20px;">
+        <button onclick="verifyEmail()">ยืนยันรหัส</button>
+    </div>
+
+    <div id="home-screen" class="hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>User: <span id="displayUser" style="color:var(--primary)"></span></h3>
+            <button onclick="logout()" style="width:auto; background:#b2bec3; font-size:12px;">Logout</button>
+        </div>
+        <hr>
+        <div style="background:#e3f2fd; padding:15px; border-radius:10px; margin-bottom:15px;">
+            <h3>👑 สร้างห้องใหม่</h3>
+            <input type="text" id="roomNameInput" placeholder="ตั้งชื่อห้อง (เช่น มื้อเที่ยงทีม A)">
+            <button onclick="createRoom()">สร้างห้อง</button>
+        </div>
+        <div style="background:#e8f5e9; padding:15px; border-radius:10px;">
+            <h3>🚀 เข้าร่วมห้อง</h3>
+            <input type="text" id="joinRoomId" placeholder="เลขห้อง 4 หลัก">
+            <button onclick="joinRoom()" style="background:var(--secondary)">Join</button>
+        </div>
+    </div>
+
+    <div id="room-screen" class="hidden">
+        <div style="text-align: center; margin-bottom: 15px;">
+            <h2 id="displayRoomName" style="margin:0; color:var(--primary);"></h2>
+            <span class="badge">ID: <span id="displayRoomId"></span></span>
+            <span class="badge" id="displayStatus">OPEN</span>
+        </div>
+
+        <div id="orderForm">
+            <input type="text" id="menuName" placeholder="เมนูอาหาร">
+            <input type="number" id="price" placeholder="ราคา">
+            <button onclick="addOrder()">ส่งออเดอร์</button>
+        </div>
+
+        <div style="margin-top: 15px;">
+            <h4>🛒 รายการทั้งหมด</h4>
+            <div id="orderList"></div>
+        </div>
+
+        <div id="hostControls" class="hidden" style="margin-top:20px; padding:15px; background:#dfe6e9; border-radius:10px;">
+            <h4>🔧 จัดการบิล (Host)</h4>
+            <input type="number" id="deliveryFee" placeholder="ค่าส่ง (บาท)">
+            <input type="number" id="discount" placeholder="ส่วนลด (บาท)">
+            <button onclick="compileOrder()" style="background:#2d3436;">ปิดห้อง & สรุปยอด</button>
+        </div>
+
+        <div id="billSummary" class="hidden">
+            <div class="total-box">
+                <p style="margin:5px;">ยอดรวมของกิน: <span id="sumFood">0</span></p>
+                <p style="margin:5px;">+ ค่าส่ง: <span id="sumDelivery">0</span></p>
+                <p style="margin:5px;">- ส่วนลด: <span id="sumDiscount">0</span></p>
+                <h1 style="margin:10px 0; color:#fab1a0;">รวมสุทธิ: <span id="grandTotal">0</span> ฿</h1>
+                <small>หารกันคนละประมาณ: <span id="avgPerPerson">0</span> ฿</small>
+            </div>
+            <p style="text-align:center; color:red; margin-top:10px;">*ดูยอดจ่ายจริงรายคนที่รายการข้างบน</p>
+        </div>
+
+        <button onclick="leaveRoom()" style="background:#b2bec3; margin-top:20px;">ออก</button>
+    </div>
+
+</div>
+
+<script>
+    const API = '/api';
+    let currentUser = null;
+    let tempRegUser = null; // จำ user ระหว่างรอ verify
+    let currentRoomId = '';
+    let isOwner = false;
+
+    // --- NAVIGATION ---
+    function show(id) {
+        document.querySelectorAll('.container > div').forEach(d => d.classList.add('hidden'));
+        document.getElementById(id).classList.remove('hidden');
+    }
+    function toRegister() { show('register-screen'); }
+    function toLogin() { show('login-screen'); }
+
+    // --- AUTH ---
+    async function register() {
+        const u = document.getElementById('regUser').value;
+        const p = document.getElementById('regPass').value;
+        const e = document.getElementById('regEmail').value;
+        if(!u || !p || !e) return alert("กรอกให้ครบ");
+
+        const res = await fetch(`${API}/register`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ username: u, password: p, email: e })
+        });
+        const data = await res.json();
+        if(data.success) {
+            tempRegUser = u;
+            show('verify-screen'); // ไปหน้ายืนยัน
+        } else {
+            alert(data.message);
+        }
+    }
+
+    async function verifyEmail() {
+        const code = document.getElementById('verifyCode').value;
+        const res = await fetch(`${API}/verify`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ username: tempRegUser, code: code })
+        });
+        const data = await res.json();
+        if(data.success) {
+            alert(data.message);
+            show('login-screen');
+        } else {
+            alert(data.message);
+        }
+    }
+
+    async function login() {
+        const u = document.getElementById('loginUser').value;
+        const p = document.getElementById('loginPass').value;
+        const res = await fetch(`${API}/login`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ username: u, password: p })
+        });
+        const data = await res.json();
+        if(data.success) {
+            currentUser = data.username;
+            document.getElementById('displayUser').innerText = currentUser;
+            show('home-screen');
+        } else {
+            alert(data.message);
+        }
+    }
+
+    function logout() {
+        currentUser = null;
+        location.reload();
+    }
+
+    // --- APP ---
+    async function createRoom() {
+        const name = document.getElementById('roomNameInput').value;
+        if(!name) return alert("ตั้งชื่อห้องหน่อยครับ");
+
+        const res = await fetch(`${API}/create-room`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ username: currentUser, roomName: name })
+        });
+        enterRoom(await res.json());
+    }
+
+    async function joinRoom() {
+        const id = document.getElementById('joinRoomId').value;
+        if(!id) return alert("ใส่เลขห้องก่อน");
+        
+        const res = await fetch(`${API}/rooms/${id}`);
+        if(res.ok) enterRoom(await res.json());
+        else alert("ไม่พบห้องนี้");
+    }
+
+    function enterRoom(room) {
+        currentRoomId = room.roomId;
+        isOwner = (room.owner === currentUser);
+        show('room-screen');
+        render(room);
+    }
+    
+    function leaveRoom() {
+        currentRoomId = '';
+        show('home-screen');
+    }
+
+    async function addOrder() {
+        const menu = document.getElementById('menuName').value;
+        const price = document.getElementById('price').value;
+        if(!menu || !price) return;
+
+        await fetch(`${API}/rooms/${currentRoomId}/orders`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ guestName: currentUser, menuName: menu, price: parseInt(price) })
+        });
+        fetchRoom();
+        document.getElementById('menuName').value = '';
+        document.getElementById('price').value = '';
+    }
+
+    async function deleteOrder(oid) {
+        if(!confirm("ลบนะครับ?")) return;
+        await fetch(`${API}/rooms/${currentRoomId}/orders/${oid}`, { method: 'DELETE' });
+        fetchRoom();
+    }
+
+    async function compileOrder() {
+        const fee = document.getElementById('deliveryFee').value || 0;
+        const disc = document.getElementById('discount').value || 0;
+        await fetch(`${API}/rooms/${currentRoomId}/compile`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ deliveryFee: fee, discount: disc })
+        });
+        fetchRoom();
+    }
+
+    async function fetchRoom() {
+        if(!currentRoomId) return;
+        const res = await fetch(`${API}/rooms/${currentRoomId}`);
+        if(res.ok) render(await res.json());
+    }
+
+    function render(room) {
+        document.getElementById('displayRoomName').innerText = room.roomName || "ห้องไม่มีชื่อ";
+        document.getElementById('displayRoomId').innerText = room.roomId;
+        document.getElementById('displayStatus').innerText = room.status;
+
+        const list = document.getElementById('orderList');
+        list.innerHTML = '';
+
+        // ตัวแปรคำนวณ
+        let totalFoodPrice = 0;
+        const peopleCount = new Set(room.orders.map(o => o.guestName)).size || 1;
+        const feePerUser = room.deliveryFee / peopleCount;
+        const discPerUser = room.discount / peopleCount;
+
+        room.orders.forEach(item => {
+            totalFoodPrice += item.price; // บวกยอดรวม
+            
+            let btn = '';
+            let displayPrice = `${item.price} ฿`;
+
+            // Logic ลบ: เจ้าของห้อง หรือ เจ้าของออเดอร์ ลบได้ (ถ้าห้องเปิด)
+            if(room.status === 'OPEN') {
+                if(isOwner || item.guestName === currentUser) {
+                    btn = `<button style="background:none; color:red; width:auto; padding:0 5px;" onclick="deleteOrder('${item.orderId}')">❌</button>`;
+                }
+            } else {
+                // ปิดห้อง -> แสดงยอดสุทธิรายคน
+                const net = item.price + feePerUser - discPerUser;
+                displayPrice = `<b style="color:red">${net.toFixed(2)} ฿</b>`;
+            }
+
+            list.innerHTML += `
+                <div class="order-item">
+                    <div>
+                        <b>${item.guestName}</b>: ${item.menuName}
+                    </div>
+                    <div>
+                        ${displayPrice} ${btn}
+                    </div>
+                </div>
+            `;
+        });
+
+        // --- Logic แสดงผลตามสถานะ ---
+        const hostUI = document.getElementById('hostControls');
+        const orderForm = document.getElementById('orderForm');
+        const summaryUI = document.getElementById('billSummary');
+
+        if(room.status === 'LOCKED') {
+            orderForm.classList.add('hidden');
+            hostUI.classList.add('hidden');
+            summaryUI.classList.remove('hidden');
+
+            // คำนวณยอดรวมทั้งหมด (Grand Total)
+            const grandTotal = totalFoodPrice + room.deliveryFee - room.discount;
+            
+            document.getElementById('sumFood').innerText = totalFoodPrice;
+            document.getElementById('sumDelivery').innerText = room.deliveryFee;
+            document.getElementById('sumDiscount').innerText = room.discount;
+            document.getElementById('grandTotal').innerText = grandTotal.toLocaleString();
+            document.getElementById('avgPerPerson').innerText = (grandTotal / peopleCount).toFixed(2);
+
+        } else {
+            orderForm.classList.remove('hidden');
+            summaryUI.classList.add('hidden');
+            // Host เท่านั้นที่เห็นแผงควบคุม
+            if(isOwner) hostUI.classList.remove('hidden');
+            else hostUI.classList.add('hidden');
+        }
+    }
+
+    setInterval(() => { if(currentRoomId) fetchRoom(); }, 3000);
+</script>
+
+</body>
+</html>
