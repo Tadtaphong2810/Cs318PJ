@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Group Order Lite</title>
+    <style>
+        :root { --primary: #0984e3; --secondary: #00b894; --bg: #dfe6e9; --danger: #d63031; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--bg); margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 500px; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        h1, h2, h3 { text-align: center; color: #2d3436; margin-top: 0; }
+        input, button { width: 100%; padding: 12px; margin: 6px 0; border-radius: 8px; border: 1px solid #b2bec3; box-sizing: border-box; font-size: 16px; }
+        button { background: var(--primary); color: white; border: none; cursor: pointer; font-weight: 600; transition: 0.2s; }
+        button:hover { filter: brightness(1.1); }
+        .btn-join { background: var(--secondary); }
+        .btn-delete { background: var(--danger); width: auto; padding: 4px 10px; font-size: 12px; margin-left: 10px; border-radius: 4px; }
+        
+        .order-item { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #f1f2f6; }
+        .order-item:last-child { border-bottom: none; }
+        
+        .summary-box { background: #f1f2f6; padding: 15px; border-radius: 10px; margin-top: 15px; border: 1px solid #dcdde1; }
+        .hidden { display: none !important; }
+        
+        .badge { background: #636e72; color: white; padding: 4px 8px; border-radius: 4px; font-size: 14px; }
+        .status-open { color: var(--secondary); font-weight: bold; }
+        .status-locked { color: var(--danger); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🍽️ Group Order Lite</h1>
+
+    <div id="home-screen">
+        <div style="background: #e1f5fe; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
+            <h3>👑 สำหรับเจ้าภาพ (Host)</h3>
+            <input type="text" id="hostName" placeholder="ชื่อเจ้าภาพ">
+            <button onclick="createRoom()">สร้างห้องสั่งอาหาร</button>
+        </div>
+        
+        <div style="background: #e8f5e9; padding: 15px; border-radius: 8px;">
+            <h3>👋 สำหรับเพื่อน (Guest)</h3>
+            <input type="text" id="joinRoomId" placeholder="เลขห้อง 4 หลัก">
+            <button onclick="joinRoom()" class="btn-join">เข้าร่วมห้อง</button>
+        </div>
+    </div>
+
+    <div id="room-screen" class="hidden">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <span class="badge">ห้อง: <span id="displayRoomId"></span></span>
+            สถานะ: <span id="displayStatus">OPEN</span>
+        </div>
+
+        <div id="orderForm">
+            <input type="text" id="guestName" placeholder="ชื่อคุณ">
+            <input type="text" id="menuName" placeholder="เมนูอาหาร">
+            <input type="number" id="price" placeholder="ราคา (บาท)">
+            <button onclick="addOrder()">ส่งออเดอร์</button>
+        </div>
+
+        <div style="margin-top: 20px;">
+            <h3 style="text-align: left; border-bottom: 2px solid #eee; padding-bottom: 5px;">🛒 รายการที่สั่ง</h3>
+            <div id="orderList"></div>
+        </div>
+
+        <div id="hostControls" class="summary-box hidden">
+            <h3 style="color: var(--primary);">🔧 เมนูเจ้าภาพ</h3>
+            <label>ค่าส่ง (บาท):</label>
+            <input type="number" id="deliveryFee" placeholder="0">
+            <label>ส่วนลด (บาท):</label>
+            <input type="number" id="discount" placeholder="0">
+            <button onclick="compileOrder()" style="background:#2d3436; margin-top: 10px;">🔒 ปิดห้อง & คิดเงิน</button>
+        </div>
+
+        <div id="billSummary" class="hidden">
+            <div class="summary-box" style="text-align: center; background: #fff3cd; border-color: #ffeeba;">
+                <h3>🧾 สรุปยอดสุทธิ</h3>
+                <p>ค่าส่งหาร: <b id="showDelivery">0</b> บ. | ส่วนลดหาร: <b id="showDiscount">0</b> บ.</p>
+                <p style="font-size: 14px; color: #666;">(ดูยอดที่ต้องจ่ายด้านบน ตรงรายการของตัวเอง)</p>
+            </div>
+        </div>
+
+        <button onclick="location.reload()" style="background:#b2bec3; margin-top:20px">🚪 ออกจากห้อง</button>
+    </div>
+</div>
+
+<script>
+    const API = '/api';
+    let currentRoomId = '';
+    let amIHost = false; // ตัวแปรสำคัญ: เช็คว่าฉันคือ Host หรือไม่?
+
+    // 1. สร้างห้อง -> เป็น Host
+    async function createRoom() {
+        const hostName = document.getElementById('hostName').value;
+        if(!hostName) return alert('ใส่ชื่อก่อนครับ');
+        
+        const res = await fetch(`${API}/create-room`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ hostName })
+        });
+        amIHost = true; // ฉันคือเจ้าภาพ
+        enterRoom(await res.json());
+    }
+
+    // 2. เข้าร่วม -> เป็น Guest
+    async function joinRoom() {
+        const id = document.getElementById('joinRoomId').value;
+        if(!id) return alert('ใส่เลขห้องก่อนครับ');
+        
+        amIHost = false; // ฉันเป็นแค่แขก
+        fetchRoom(id);
+    }
+
+    async function fetchRoom(id) {
+        const res = await fetch(`${API}/rooms/${id}`);
+        if(res.ok) enterRoom(await res.json());
+        else alert('ไม่เจอห้องครับ');
+    }
+
+    function enterRoom(room) {
+        currentRoomId = room.roomId;
+        document.getElementById('home-screen').classList.add('hidden');
+        document.getElementById('room-screen').classList.remove('hidden');
+        render(room);
+    }
+
+    async function addOrder() {
+        const guestName = document.getElementById('guestName').value;
+        const menuName = document.getElementById('menuName').value;
+        const price = document.getElementById('price').value;
+        if(!guestName || !menuName) return;
+
+        await fetch(`${API}/rooms/${currentRoomId}/orders`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ guestName, menuName, price: parseInt(price) })
+        });
+        fetchRoom(currentRoomId);
+        document.getElementById('menuName').value = ''; 
+        document.getElementById('price').value = '';
+    }
+
+    async function deleteOrder(orderId) {
+        if(!confirm('ลบนะ?')) return;
+        await fetch(`${API}/rooms/${currentRoomId}/orders/${orderId}`, { method: 'DELETE' });
+        fetchRoom(currentRoomId);
+    }
+
+    async function compileOrder() {
+        const deliveryFee = document.getElementById('deliveryFee').value || 0;
+        const discount = document.getElementById('discount').value || 0;
+
+        await fetch(`${API}/rooms/${currentRoomId}/compile`, {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ deliveryFee, discount })
+        });
+        fetchRoom(currentRoomId);
+    }
+
+    function render(room) {
+        document.getElementById('displayRoomId').innerText = room.roomId;
+        
+        // แสดงสถานะห้อง
+        const statusSpan = document.getElementById('displayStatus');
+        statusSpan.innerText = room.status;
+        statusSpan.className = room.status === 'OPEN' ? 'status-open' : 'status-locked';
+
+        const list = document.getElementById('orderList');
+        list.innerHTML = '';
+
+        // คำนวณยอดหาร
+        const uniquePeople = new Set(room.orders.map(o => o.guestName)).size || 1;
+        const feePerPerson = room.deliveryFee / uniquePeople;
+        const discountPerPerson = room.discount / uniquePeople;
+
+        room.orders.forEach(item => {
+            let actionHtml = '';
+            let priceHtml = `<span>${item.price} ฿</span>`;
+
+            // ถ้าห้องเปิด: แสดงปุ่มลบ (ทุกคนลบของตัวเองได้ - ในโค้ดจริงควรเช็คชื่อ)
+            if(room.status === 'OPEN') {
+                actionHtml = `<button class="btn-delete" onclick="deleteOrder('${item.orderId}')">❌</button>`;
+            } 
+            // ถ้าห้องปิด (LOCKED): แสดงราคาสุทธิที่คำนวณแล้ว
+            else {
+                const netTotal = (item.price + feePerPerson - discountPerPerson).toFixed(2);
+                priceHtml = `
+                    <div style="text-align:right">
+                        <span style="color:#aaa; font-size:12px; text-decoration:line-through;">${item.price}</span>
+                        <br>
+                        <b style="color:var(--danger); font-size:18px;">${netTotal} ฿</b>
+                    </div>
+                `;
+            }
+
+            list.innerHTML += `
+                <div class="order-item">
+                    <div>
+                        <b>${item.guestName}</b>
+                        <div style="font-size:14px; color:#666;">${item.menuName}</div>
+                    </div>
+                    <div style="display:flex; align-items:center;">
+                        ${priceHtml} ${actionHtml}
+                    </div>
+                </div>
+            `;
+        });
+
+        // --- Logic การซ่อน/แสดง เมนูเจ้าภาพ ---
+        const hostControls = document.getElementById('hostControls');
+        const orderForm = document.getElementById('orderForm');
+        const billSummary = document.getElementById('billSummary');
+
+        if (room.status === 'LOCKED') {
+            orderForm.classList.add('hidden');   // ซ่อนที่สั่ง
+            hostControls.classList.add('hidden'); // ซ่อนเมนู Host (เพราะปิดไปแล้ว)
+            billSummary.classList.remove('hidden'); // โชว์สรุปบิล
+            
+            document.getElementById('showDelivery').innerText = feePerPerson.toFixed(2);
+            document.getElementById('showDiscount').innerText = discountPerPerson.toFixed(2);
+        } else {
+            // ห้องยังเปิดอยู่ (OPEN)
+            orderForm.classList.remove('hidden');
+            billSummary.classList.add('hidden');
+            
+            // เช็คว่า "ฉัน" เป็น Host หรือเปล่า?
+            if (amIHost) {
+                hostControls.classList.remove('hidden'); // Host เห็นเมนู
+            } else {
+                hostControls.classList.add('hidden');    // Guest ไม่เห็นเมนู
+            }
+        }
+    }
+
+    setInterval(() => { if(currentRoomId) fetchRoom(currentRoomId); }, 3000);
+</script>
+
+</body>
+</html>
