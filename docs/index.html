@@ -3,8 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Group Order - Verified</title>
-    <style>
+    <title>Group Order</title> <style>
         :root { --primary: #0984e3; --secondary: #00b894; --bg: #f1f2f6; --danger: #d63031; }
         body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding: 20px; display: flex; justify-content: center; min-height: 100vh; }
         .container { width: 100%; max-width: 480px; background: white; padding: 25px; border-radius: 15px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
@@ -31,26 +30,21 @@
         <input type="password" id="loginPass" placeholder="รหัสผ่าน">
         <button onclick="login()">Log In</button>
         <div style="text-align:center">
-            <button class="btn-link" onclick="toRegister()">สมัครสมาชิก</button>
+            <button class="btn-link" onclick="toRegister()">สมัครสมาชิกใหม่</button>
         </div>
     </div>
 
     <div id="register-screen" class="hidden">
         <h1>📝 สมัครสมาชิก</h1>
         <input type="text" id="regUser" placeholder="ตั้งชื่อผู้ใช้">
-        <input type="email" id="regEmail" placeholder="อีเมล (เพื่อรับรหัสยืนยัน)">
+        
+        <input type="email" id="regEmail" placeholder="อีเมล">
+        
         <input type="password" id="regPass" placeholder="ตั้งรหัสผ่าน">
         <button onclick="register()" style="background:var(--secondary)">Sign Up</button>
         <div style="text-align:center">
             <button class="btn-link" onclick="toLogin()">กลับไปล็อกอิน</button>
         </div>
-    </div>
-
-    <div id="verify-screen" class="hidden">
-        <h1>📧 ยืนยันอีเมล</h1>
-        <p style="text-align:center; color:#666;">กรุณาใส่รหัส 6 หลักที่ส่งไป (ดูที่ Console)</p>
-        <input type="text" id="verifyCode" placeholder="รหัส OTP (เช่น 123456)" style="text-align:center; letter-spacing: 5px; font-size: 20px;">
-        <button onclick="verifyEmail()">ยืนยันรหัส</button>
     </div>
 
     <div id="home-screen" class="hidden">
@@ -115,7 +109,6 @@
 <script>
     const API = '/api';
     let currentUser = null;
-    let tempRegUser = null; // จำ user ระหว่างรอ verify
     let currentRoomId = '';
     let isOwner = false;
 
@@ -127,7 +120,7 @@
     function toRegister() { show('register-screen'); }
     function toLogin() { show('login-screen'); }
 
-    // --- AUTH ---
+    // --- AUTH (Simplified) ---
     async function register() {
         const u = document.getElementById('regUser').value;
         const p = document.getElementById('regPass').value;
@@ -137,21 +130,6 @@
         const res = await fetch(`${API}/register`, {
             method: 'POST', headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({ username: u, password: p, email: e })
-        });
-        const data = await res.json();
-        if(data.success) {
-            tempRegUser = u;
-            show('verify-screen'); // ไปหน้ายืนยัน
-        } else {
-            alert(data.message);
-        }
-    }
-
-    async function verifyEmail() {
-        const code = document.getElementById('verifyCode').value;
-        const res = await fetch(`${API}/verify`, {
-            method: 'POST', headers: {'Content-Type': 'application/json'},
-            body: JSON.stringify({ username: tempRegUser, code: code })
         });
         const data = await res.json();
         if(data.success) {
@@ -184,7 +162,7 @@
         location.reload();
     }
 
-    // --- APP ---
+    // --- APP (Logic เดิม) ---
     async function createRoom() {
         const name = document.getElementById('roomNameInput').value;
         if(!name) return alert("ตั้งชื่อห้องหน่อยครับ");
@@ -261,42 +239,33 @@
         const list = document.getElementById('orderList');
         list.innerHTML = '';
 
-        // ตัวแปรคำนวณ
         let totalFoodPrice = 0;
         const peopleCount = new Set(room.orders.map(o => o.guestName)).size || 1;
         const feePerUser = room.deliveryFee / peopleCount;
         const discPerUser = room.discount / peopleCount;
 
         room.orders.forEach(item => {
-            totalFoodPrice += item.price; // บวกยอดรวม
-            
+            totalFoodPrice += item.price;
             let btn = '';
             let displayPrice = `${item.price} ฿`;
 
-            // Logic ลบ: เจ้าของห้อง หรือ เจ้าของออเดอร์ ลบได้ (ถ้าห้องเปิด)
             if(room.status === 'OPEN') {
                 if(isOwner || item.guestName === currentUser) {
                     btn = `<button style="background:none; color:red; width:auto; padding:0 5px;" onclick="deleteOrder('${item.orderId}')">❌</button>`;
                 }
             } else {
-                // ปิดห้อง -> แสดงยอดสุทธิรายคน
                 const net = item.price + feePerUser - discPerUser;
                 displayPrice = `<b style="color:red">${net.toFixed(2)} ฿</b>`;
             }
 
             list.innerHTML += `
                 <div class="order-item">
-                    <div>
-                        <b>${item.guestName}</b>: ${item.menuName}
-                    </div>
-                    <div>
-                        ${displayPrice} ${btn}
-                    </div>
+                    <div><b>${item.guestName}</b>: ${item.menuName}</div>
+                    <div>${displayPrice} ${btn}</div>
                 </div>
             `;
         });
 
-        // --- Logic แสดงผลตามสถานะ ---
         const hostUI = document.getElementById('hostControls');
         const orderForm = document.getElementById('orderForm');
         const summaryUI = document.getElementById('billSummary');
@@ -306,19 +275,15 @@
             hostUI.classList.add('hidden');
             summaryUI.classList.remove('hidden');
 
-            // คำนวณยอดรวมทั้งหมด (Grand Total)
             const grandTotal = totalFoodPrice + room.deliveryFee - room.discount;
-            
             document.getElementById('sumFood').innerText = totalFoodPrice;
             document.getElementById('sumDelivery').innerText = room.deliveryFee;
             document.getElementById('sumDiscount').innerText = room.discount;
             document.getElementById('grandTotal').innerText = grandTotal.toLocaleString();
             document.getElementById('avgPerPerson').innerText = (grandTotal / peopleCount).toFixed(2);
-
         } else {
             orderForm.classList.remove('hidden');
             summaryUI.classList.add('hidden');
-            // Host เท่านั้นที่เห็นแผงควบคุม
             if(isOwner) hostUI.classList.remove('hidden');
             else hostUI.classList.add('hidden');
         }
